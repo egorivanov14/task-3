@@ -1,17 +1,44 @@
 package com.innowise.task;
 
-//TIP To <b>Run</b> code, press <shortcut actionId="Run"/> or
-// click the <icon src="AllIcons.Actions.Execute"/> icon in the gutter.
-public class Main {
-  public static void main(String[] args) {
-    //TIP Press <shortcut actionId="ShowIntentionActions"/> with your caret at the highlighted text
-    // to see how IntelliJ IDEA suggests fixing it.
-    System.out.printf("Hello and welcome!");
+import com.innowise.task.exception.CustomFileReaderException;
+import com.innowise.task.parser.CustomFileParser;
+import com.innowise.task.parser.impl.CustomFileParserImpl;
+import com.innowise.task.reader.CustomFileReader;
+import com.innowise.task.reader.impl.CustomFileReaderImpl;
+import com.innowise.task.service.ConnectionService;
+import com.innowise.task.warehouse.FileWarehouse;
 
-    for (int i = 1; i <= 5; i++) {
-      //TIP Press <shortcut actionId="Debug"/> to start debugging your code. We have set one <icon src="AllIcons.Debugger.Db_set_breakpoint"/> breakpoint
-      // for you, but you can always add more by pressing <shortcut actionId="ToggleLineBreakpoint"/>.
-      System.out.println("i = " + i);
+import java.nio.file.Path;
+import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
+public class Main {
+  public static void main(String[] args) throws CustomFileReaderException, ExecutionException, InterruptedException {
+    ExecutorService executorService = Executors.newFixedThreadPool(3);
+
+    CustomFileReader reader = new CustomFileReaderImpl();
+    List<String> fileContent = reader.readAllFromFile(Path.of("data/input"));
+
+    CustomFileParser parser = new CustomFileParserImpl();
+    List<ConnectionService> connections = fileContent.stream()
+            .map(parser::parseToUser)
+            .map(ConnectionService::new)
+            .toList();
+
+    List<Future<String>> futures = connections.stream()
+            .map(executorService::submit)
+            .toList();
+
+    for (Future<String> future : futures) {
+      String result = future.get();
+      System.out.println(result);
     }
+
+    FileWarehouse warehouse = FileWarehouse.getFileWarehouse();
+    System.out.println(warehouse.getRemainder());
+    executorService.shutdown();
   }
 }
