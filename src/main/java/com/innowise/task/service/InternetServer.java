@@ -1,60 +1,50 @@
 package com.innowise.task.service;
 
-import com.innowise.task.exception.CustomThreadException;
-import com.innowise.task.warehouse.FileWarehouse;
+import com.innowise.task.entity.OperationType;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.locks.Lock;
-import java.util.concurrent.locks.ReentrantLock;
-
-import static com.innowise.task.warehouse.FileWarehouse.getFileWarehouse;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class InternetServer {
-  private final Lock lock;
-  private final FileWarehouse warehouse;
+  private static final Logger logger = LoggerFactory.getLogger(InternetServer.class);
+  private final AtomicInteger warehouse;
+  private final Semaphore semaphore;
 
   private static class Holder {
     private static final InternetServer internetServer = new InternetServer();
   }
 
-  private InternetServer(){
-    lock  = new ReentrantLock(true);
-    warehouse = getFileWarehouse();
+  private InternetServer() {
+    warehouse = new AtomicInteger(0);
+    semaphore = new Semaphore(3);
   }
 
-  public static InternetServer getInternetServer(){
+  public static InternetServer getInternetServer() {
     return Holder.internetServer;
   }
 
-  public void download() throws CustomThreadException {
-    System.out.println(Thread.currentThread().getName() + " : start of downloading.");
-    lock.lock();
+  public void connect(OperationType operation) {
     try {
-      warehouse.removeFile();
-    } finally {
-      lock.unlock();
-    }
-    try {
-      TimeUnit.SECONDS.sleep(3);
+      semaphore.acquire();
     } catch (InterruptedException e) {
-      throw new CustomThreadException(Thread.currentThread().getName() + " : failed to download the file.", e);
+      logger.error("{}: failed to connect.", Thread.currentThread().getName());
+      return;
     }
-    System.out.println(Thread.currentThread().getName() + " : file is downloaded.");
-  }
 
-  public void upload() throws CustomThreadException {
-    System.out.println(Thread.currentThread().getName() + " : start of uploading.");
-    lock.lock();
-    try {
-      warehouse.addFile();
-    } finally {
-      lock.unlock();
+    logger.info("{}: successful connection.", Thread.currentThread().getName());
+    switch (operation) {
+      case DOWNLOAD -> warehouse.decrementAndGet();
+      case UPLOAD -> warehouse.incrementAndGet();
     }
     try {
       TimeUnit.SECONDS.sleep(3);
     } catch (InterruptedException e) {
-      throw new CustomThreadException(Thread.currentThread().getName() + " : failed to upload the file.", e);
+      logger.error("{}: failed operation.", Thread.currentThread().getName());
+    } finally {
+      semaphore.release();
     }
-    System.out.println(Thread.currentThread().getName() + " : file is uploaded.");
   }
 }

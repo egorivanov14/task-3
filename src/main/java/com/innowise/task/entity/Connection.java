@@ -1,14 +1,18 @@
 package com.innowise.task.entity;
 
+import com.innowise.task.service.InternetServer;
+
 import java.util.UUID;
 
-public class User {
+public class Connection implements Runnable {
   private final UUID uuid;
   private final OperationType operationType;
+  private final InternetServer server;
 
-  public User(OperationType operationType) {
+  public Connection(OperationType operationType) {
     this.uuid = UUID.randomUUID();
     this.operationType = operationType;
+    server = InternetServer.getInternetServer();
   }
 
   public UUID getUuid() {
@@ -20,13 +24,18 @@ public class User {
   }
 
   @Override
+  public void run() {
+    server.connect(operationType);
+  }
+
+  @Override
   public boolean equals(Object obj) {
     if (this == obj) {
       return true;
     }
     if (obj != null) {
       if (obj.getClass().equals(this.getClass())) {
-        User o = (User) obj;
+        Connection o = (Connection) obj;
         return o.uuid.equals(this.uuid) &&
                 o.operationType.equals(this.operationType);
       }

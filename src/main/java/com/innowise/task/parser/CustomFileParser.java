@@ -1,7 +1,7 @@
 package com.innowise.task.parser;
 
-import com.innowise.task.entity.User;
+import com.innowise.task.entity.Connection;
 
 public interface CustomFileParser {
-  User parseToUser(String line);
+  Connection parseToUser(String line);
 }
